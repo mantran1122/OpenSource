@@ -7,14 +7,15 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QHBoxLayout,
     QHeaderView,
-    QStyledItemDelegate,
     QApplication,
+    QSizePolicy,
 )
 from qfluentwidgets import (
     SearchLineEdit,
     PrimaryPushButton,
     PushButton,
     TableView,
+    TableItemDelegate,
     CaptionLabel,
     TitleLabel,
     SegmentedWidget,
@@ -33,73 +34,43 @@ from ...models.process_model import ProcessTableModel, ProcessFilterProxyModel
 from ...core.process_mgr import ProcessManager
 
 
-class ProcessItemDelegate(QStyledItemDelegate):
-    """Custom delegate rendering status pills and inline heatmap bars for CPU & Memory."""
+class ProcessItemDelegate(TableItemDelegate):
+    """Fluent TableItemDelegate adding a subtle bottom utilization bar for CPU & Memory."""
 
     def paint(self, painter: QPainter, option, index):
+        super().paint(painter, option, index)
+
         col = index.column()
-        if col not in (2, 3, 4):
-            super().paint(painter, option, index)
+        if col not in (3, 4):
             return
+
+        rect = option.rect
+        if col == 3:
+            cpu_val = float(index.data(Qt.ItemDataRole.UserRole) or 0.0)
+            if cpu_val < 1.0:
+                return
+            ratio = min(1.0, cpu_val / 100.0)
+            if cpu_val >= 50.0:
+                bar_color = QColor("#ef4444")
+            elif cpu_val >= 20.0:
+                bar_color = QColor("#f59e0b")
+            else:
+                bar_color = QColor("#3b82f6")
+        else:
+            mem_bytes = int(index.data(Qt.ItemDataRole.UserRole) or 0)
+            if mem_bytes < 100 * 1024 * 1024:
+                return
+            ratio = min(1.0, mem_bytes / (2.0 * 1024 * 1024 * 1024))
+            bar_color = QColor("#8b5cf6")
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p = theme_manager.palette()
-        rect = option.rect
-
-        # Draw background heatmap bars BEFORE super().paint() so text renders crisply on top
-        if col == 3:
-            cpu_val = float(index.data(Qt.ItemDataRole.UserRole) or 0.0)
-            if cpu_val >= 1.0:
-                ratio = min(1.0, cpu_val / 100.0)
-                if cpu_val >= 50.0:
-                    bar_color = QColor(239, 68, 68, 70)
-                elif cpu_val >= 20.0:
-                    bar_color = QColor(245, 158, 11, 65)
-                else:
-                    bar_color = QColor(59, 130, 246, 55)
-                bar_rect = QRectF(
-                    rect.left() + 4,
-                    rect.top() + 5,
-                    max(4.0, (rect.width() - 8) * ratio),
-                    rect.height() - 10,
-                )
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(bar_color)
-                painter.drawRoundedRect(bar_rect, 4, 4)
-
-        elif col == 4:
-            mem_bytes = int(index.data(Qt.ItemDataRole.UserRole) or 0)
-            if mem_bytes >= 100 * 1024 * 1024:
-                ratio = min(1.0, mem_bytes / (2.0 * 1024 * 1024 * 1024))
-                bar_color = QColor(139, 92, 246, 60)
-                bar_rect = QRectF(
-                    rect.left() + 4,
-                    rect.top() + 5,
-                    max(4.0, (rect.width() - 8) * ratio),
-                    rect.height() - 10,
-                )
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(bar_color)
-                painter.drawRoundedRect(bar_rect, 4, 4)
-
-        elif col == 2:
-            status = str(index.data(Qt.ItemDataRole.DisplayRole) or "").lower()
-            if status == "running":
-                bg_c = QColor(16, 185, 129, 32)
-            elif status == "stopped":
-                bg_c = QColor(245, 158, 11, 35)
-            elif status == "zombie":
-                bg_c = QColor(239, 68, 68, 40)
-            else:
-                bg_c = QColor(113, 113, 122, 22)
-            pill_rect = QRectF(rect.adjusted(4, 5, -4, -5))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(bg_c)
-            painter.drawRoundedRect(pill_rect, 5, 5)
-
+        bar_w = max(6.0, (rect.width() - 16) * ratio)
+        bar_rect = QRectF(rect.left() + 8, rect.bottom() - 4, bar_w, 2.5)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(bar_color)
+        painter.drawRoundedRect(bar_rect, 1.25, 1.25)
         painter.restore()
-        super().paint(painter, option, index)
 
 
 class ProcessesTab(QWidget):
@@ -126,6 +97,7 @@ class ProcessesTab(QWidget):
         self.filter_seg.addItem("high_mem", "High RAM")
         self.filter_seg.addItem("my_user", "My User")
         self.filter_seg.setCurrentItem("all")
+        self.filter_seg.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.filter_seg.currentItemChanged.connect(self._on_quick_filter_changed)
         header_row.addWidget(self.filter_seg)
         layout.addLayout(header_row)
@@ -135,33 +107,14 @@ class ProcessesTab(QWidget):
         top_bar.setSpacing(10)
 
         self.search_input = SearchLineEdit()
+        self.search_input.setFixedHeight(33)
         self.search_input.setPlaceholderText("Search process name, PID, or user (Ctrl+F)...")
         self.search_input.textChanged.connect(self._on_search_changed)
         top_bar.addWidget(self.search_input, 1)
 
         self.end_task_btn = PrimaryPushButton("End Task", icon=FluentIcon.DELETE)
+        self.end_task_btn.setFixedHeight(33)
         self.end_task_btn.setEnabled(False)
-        self.end_task_btn.setStyleSheet("""
-            PrimaryPushButton {
-                background-color: #ef4444;
-                border: 1px solid #dc2626;
-                color: #ffffff;
-                font-weight: 600;
-                border-radius: 6px;
-                padding: 6px 16px;
-            }
-            PrimaryPushButton:hover {
-                background-color: #dc2626;
-            }
-            PrimaryPushButton:pressed {
-                background-color: #b91c1c;
-            }
-            PrimaryPushButton:disabled {
-                background-color: #52525b;
-                border-color: #52525b;
-                color: #a1a1aa;
-            }
-        """)
         self.end_task_btn.clicked.connect(self._end_selected_task)
         top_bar.addWidget(self.end_task_btn)
         layout.addLayout(top_bar)
@@ -194,7 +147,7 @@ class ProcessesTab(QWidget):
 
         # Bottom Inspector Card
         self.inspector_card = CardWidget()
-        self.inspector_card.setFixedHeight(48)
+        self.inspector_card.setFixedHeight(54)
         insp_layout = QHBoxLayout(self.inspector_card)
         insp_layout.setContentsMargins(14, 6, 14, 6)
         insp_layout.setSpacing(10)

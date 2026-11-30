@@ -1,4 +1,4 @@
-"""High-performance Table Model with numeric sorting and quick-filter support."""
+"""High-performance Table Model with numeric sorting, semantic colors, and quick-filter support."""
 import getpass
 from typing import List, Optional
 from PyQt6.QtCore import (
@@ -7,6 +7,7 @@ from PyQt6.QtCore import (
     Qt,
     QSortFilterProxyModel,
 )
+from PyQt6.QtGui import QColor
 
 from .process_info import ProcessInfo
 from ..utils.formatters import format_bytes, format_speed
@@ -71,7 +72,14 @@ class ProcessTableModel(QAbstractTableModel):
             elif col == 1:
                 return str(proc.pid)
             elif col == 2:
-                return proc.status.capitalize()
+                st = proc.status.lower()
+                if st == "running":
+                    return "● Running"
+                elif st == "stopped":
+                    return "⏸ Stopped"
+                elif st == "zombie":
+                    return "✕ Zombie"
+                return f"○ {proc.status.capitalize()}"
             elif col == 3:
                 return f"{proc.cpu_percent:.1f}%"
             elif col == 4:
@@ -83,6 +91,29 @@ class ProcessTableModel(QAbstractTableModel):
                 return proc.user
             elif col == 7:
                 return str(proc.num_threads)
+
+        elif role == Qt.ItemDataRole.ForegroundRole:
+            if col == 2:
+                st = proc.status.lower()
+                if st == "running":
+                    return QColor("#34d399")
+                elif st == "stopped":
+                    return QColor("#fbbf24")
+                elif st == "zombie":
+                    return QColor("#f87171")
+                return QColor("#71717a")
+            elif col == 3:
+                if proc.cpu_percent >= 50.0:
+                    return QColor("#f87171")
+                elif proc.cpu_percent >= 20.0:
+                    return QColor("#fbbf24")
+                elif proc.cpu_percent >= 5.0:
+                    return QColor("#60a5fa")
+            elif col == 4:
+                if proc.memory_bytes >= 1.5 * 1024 * 1024 * 1024:
+                    return QColor("#c084fc")
+                elif proc.memory_bytes >= 500 * 1024 * 1024:
+                    return QColor("#a78bfa")
 
         elif role == Qt.ItemDataRole.UserRole:
             if col == 0:
@@ -120,7 +151,7 @@ class ProcessFilterProxyModel(QSortFilterProxyModel):
         self.setSortRole(Qt.ItemDataRole.UserRole)
         self.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self._filter_query = ""
-        self._quick_filter = "all"  # "all", "high_cpu", "high_mem", "my_user"
+        self._quick_filter = "all"
         self._current_user = getpass.getuser().lower()
 
     def set_filter_query(self, query: str):
@@ -139,7 +170,6 @@ class ProcessFilterProxyModel(QSortFilterProxyModel):
         mem_idx = model.index(source_row, 4, source_parent)
         user_idx = model.index(source_row, 6, source_parent)
 
-        # Quick filter check
         if self._quick_filter == "high_cpu":
             cpu_val = float(model.data(cpu_idx, Qt.ItemDataRole.UserRole) or 0.0)
             if cpu_val < 5.0:

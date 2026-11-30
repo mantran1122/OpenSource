@@ -6,12 +6,13 @@ from PyQt6.QtCore import (
     Qt,
     QSortFilterProxyModel,
 )
+from PyQt6.QtGui import QColor
 
 from .service_item import ServiceItem
 
 
 class ServiceTableModel(QAbstractTableModel):
-    """QAbstractTableModel for rendering systemd services."""
+    """QAbstractTableModel for rendering systemd services with semantic status colors."""
 
     COLUMNS = [
         "Service Name",
@@ -58,13 +59,25 @@ class ServiceTableModel(QAbstractTableModel):
             if col == 0:
                 return service.name
             elif col == 1:
-                return service.active_state.capitalize()
+                if service.is_running:
+                    return "● Active"
+                elif service.is_failed:
+                    return "✕ Failed"
+                return f"○ {service.active_state.capitalize()}"
             elif col == 2:
                 return service.sub_state
             elif col == 3:
                 return service.load_state
             elif col == 4:
                 return service.description
+
+        elif role == Qt.ItemDataRole.ForegroundRole:
+            if col == 1:
+                if service.is_running:
+                    return QColor("#34d399")
+                elif service.is_failed:
+                    return QColor("#f87171")
+                return QColor("#71717a")
 
         elif role == Qt.ItemDataRole.UserRole:
             if col == 0:
@@ -111,10 +124,10 @@ class ServiceFilterProxyModel(QSortFilterProxyModel):
         desc_idx = model.index(source_row, 4, source_parent)
 
         name = str(model.data(name_idx, Qt.ItemDataRole.DisplayRole) or "").lower()
-        status = str(model.data(status_idx, Qt.ItemDataRole.DisplayRole) or "").lower()
+        status_raw = str(model.data(status_idx, Qt.ItemDataRole.UserRole) or "").lower()
         desc = str(model.data(desc_idx, Qt.ItemDataRole.DisplayRole) or "").lower()
 
-        if self._status_filter != "all" and status != self._status_filter:
+        if self._status_filter != "all" and status_raw != self._status_filter:
             return False
 
         if self._filter_query:

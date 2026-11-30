@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QFileDialog,
+    QSizePolicy,
 )
 from qfluentwidgets import (
     TitleLabel,
@@ -199,6 +200,7 @@ class StartupTab(QWidget):
         self.filter_seg.addItem("user", "User")
         self.filter_seg.addItem("system", "System")
         self.filter_seg.setCurrentItem("all")
+        self.filter_seg.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.filter_seg.currentItemChanged.connect(self._on_filter_mode_changed)
         header_row.addWidget(self.filter_seg)
         layout.addLayout(header_row)
@@ -208,15 +210,18 @@ class StartupTab(QWidget):
         action_bar.setSpacing(10)
 
         self.search_input = SearchLineEdit()
+        self.search_input.setFixedHeight(33)
         self.search_input.setPlaceholderText("Filter startup apps by name or command (Ctrl+F)...")
         self.search_input.textChanged.connect(self._apply_filters)
         action_bar.addWidget(self.search_input, 1)
 
         self.add_btn = PrimaryPushButton("Add App", icon=FluentIcon.ADD)
+        self.add_btn.setFixedHeight(33)
         self.add_btn.clicked.connect(self._open_add_dialog)
         action_bar.addWidget(self.add_btn)
 
         self.refresh_btn = PushButton("Refresh", icon=FluentIcon.SYNC)
+        self.refresh_btn.setFixedHeight(33)
         self.refresh_btn.clicked.connect(self.reload_items)
         action_bar.addWidget(self.refresh_btn)
 

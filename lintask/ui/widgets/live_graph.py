@@ -234,7 +234,7 @@ class LiveGraphWidget(CardWidget):
 
     def apply_theme(self):
         p = theme_manager.palette()
-        self.plot_widget.setBackground(p.bg_surface_elevated if p.is_dark else p.bg_surface)
+        self.plot_widget.setBackground(None)
         self.header_label.setStyleSheet(f"color: {p.text_secondary}; font-weight: 600; font-size: 12px;")
         self.hover_label.setStyleSheet(f"color: {p.text_muted}; font-size: 11px; margin-right: 8px;")
         self.live_val_label.setStyleSheet(f"color: {self.line_color}; font-size: 13px; font-weight: 700;")
@@ -352,7 +352,7 @@ class MultiLineGraphWidget(CardWidget):
 
     def apply_theme(self):
         p = theme_manager.palette()
-        self.plot_widget.setBackground(p.bg_surface_elevated if p.is_dark else p.bg_surface)
+        self.plot_widget.setBackground(None)
         self.header_label.setStyleSheet(f"color: {p.text_secondary}; font-weight: 600; font-size: 12px;")
         self.hover_label.setStyleSheet(f"color: {p.text_muted}; font-size: 11px; margin-right: 6px;")
         for axis_name in ("left", "bottom"):

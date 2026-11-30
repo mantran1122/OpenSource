@@ -1,15 +1,13 @@
 """Services Tab for listing, filtering, inspecting logs, and controlling systemd services asynchronously."""
 import subprocess
 from typing import List, Optional
-from PyQt6.QtCore import Qt, QPoint, QThread, pyqtSignal, QRectF
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtCore import Qt, QPoint, QThread, pyqtSignal
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
     QHeaderView,
     QApplication,
-    QStyledItemDelegate,
 )
 from qfluentwidgets import (
     TitleLabel,
@@ -72,34 +70,6 @@ class _ServiceLogWorker(QThread):
         self.logs_ready.emit(self.service_name, output)
 
 
-class ServiceItemDelegate(QStyledItemDelegate):
-    """Custom delegate rendering rounded status pills in the Status column."""
-
-    def paint(self, painter: QPainter, option, index):
-        if index.column() != 1:
-            super().paint(painter, option, index)
-            return
-
-        painter.save()
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        status = str(index.data(Qt.ItemDataRole.DisplayRole) or "").lower()
-        if status == "active":
-            bg = QColor(16, 185, 129, 36)
-        elif status == "failed":
-            bg = QColor(239, 68, 68, 45)
-        else:
-            bg = QColor(113, 113, 122, 30)
-
-        pill_rect = QRectF(option.rect.adjusted(6, 5, -6, -5))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(bg)
-        painter.drawRoundedRect(pill_rect, 6, 6)
-        painter.restore()
-
-        super().paint(painter, option, index)
-
-
 class ServicesTab(QWidget):
     """Systemd services management tab styled with Windows 11 Fluent UI."""
 
@@ -138,6 +108,7 @@ class ServicesTab(QWidget):
         action_bar.setSpacing(8)
 
         self.search_input = SearchLineEdit()
+        self.search_input.setFixedHeight(33)
         self.search_input.setPlaceholderText("Search service name or description (Ctrl+F)...")
         self.search_input.textChanged.connect(self._on_search_changed)
         action_bar.addWidget(self.search_input, 1)
@@ -146,20 +117,23 @@ class ServicesTab(QWidget):
         self.status_combo.addItems(["All Services", "Active (Running)", "Inactive (Stopped)", "Failed"])
         self.status_combo.setCurrentIndex(0)
         self.status_combo.currentIndexChanged.connect(self._on_status_filter_changed)
-        self.status_combo.setFixedWidth(165)
+        self.status_combo.setFixedSize(170, 33)
         action_bar.addWidget(self.status_combo)
 
         self.start_btn = PrimaryPushButton("Start", icon=FluentIcon.PLAY)
+        self.start_btn.setFixedHeight(33)
         self.start_btn.setEnabled(False)
         self.start_btn.clicked.connect(self._start_selected_service)
         action_bar.addWidget(self.start_btn)
 
         self.stop_btn = PushButton("Stop", icon=FluentIcon.PAUSE)
+        self.stop_btn.setFixedHeight(33)
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop_selected_service)
         action_bar.addWidget(self.stop_btn)
 
         self.restart_btn = PushButton("Restart", icon=FluentIcon.SYNC)
+        self.restart_btn.setFixedHeight(33)
         self.restart_btn.setEnabled(False)
         self.restart_btn.clicked.connect(self._restart_selected_service)
         action_bar.addWidget(self.restart_btn)
@@ -173,7 +147,6 @@ class ServicesTab(QWidget):
 
         self.table = TableView(self)
         self.table.setModel(self.proxy_model)
-        self.table.setItemDelegate(ServiceItemDelegate(self.table))
         self.table.setSortingEnabled(True)
 
         header = self.table.horizontalHeader()
