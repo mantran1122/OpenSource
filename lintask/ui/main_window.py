@@ -7,6 +7,7 @@ from qfluentwidgets import (
     FluentWindow,
     FluentIcon,
     NavigationItemPosition,
+    NavigationWidget,
     RoundMenu,
     Action,
     CaptionLabel,
@@ -21,29 +22,54 @@ from .tabs.settings_tab import SettingsTab
 from ..core.collector import MetricsCollector
 
 
-class _MiniStatusWidget(QWidget):
+class _MiniStatusWidget(NavigationWidget):
     """Compact live CPU/RAM footer badge inside the navigation sidebar."""
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 6, 12, 6)
-        layout.setSpacing(2)
+        super().__init__(isSelectable=False, parent=parent)
+        self._cpu_pct = 0.0
+        self._mem_pct = 0.0
+        self._has_data = False
 
-        self.label = CaptionLabel("CPU --%  •  RAM --%")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 2, 4, 2)
+        layout.setSpacing(0)
+
+        self.label = CaptionLabel("--%")
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.label)
+        self.setFixedSize(40, 36)
         self.apply_theme()
+
+    def setCompacted(self, isCompacted: bool):
+        self.isCompacted = isCompacted
+        if isCompacted:
+            self.setFixedSize(40, 36)
+        else:
+            self.setFixedSize(192, 36)
+        self._refresh_text()
 
     def apply_theme(self):
         p = theme_manager.palette()
         self.label.setStyleSheet(
             f"color: {p.text_secondary}; background-color: {p.bg_surface_elevated}; "
-            f"border: 1px solid {p.border_subtle}; border-radius: 6px; padding: 4px 8px; font-size: 11px;"
+            f"border: 1px solid {p.border_subtle}; border-radius: 6px; padding: 3px 4px; font-size: 10px;"
         )
 
+    def _refresh_text(self):
+        if not self._has_data:
+            self.label.setText("--%" if self.isCompacted else "CPU --%  •  RAM --%")
+            return
+        if self.isCompacted:
+            self.label.setText(f"{self._cpu_pct:.0f}%")
+        else:
+            self.label.setText(f"CPU {self._cpu_pct:.0f}%  •  RAM {self._mem_pct:.0f}%")
+
     def update_metrics(self, cpu_pct: float, mem_pct: float):
-        self.label.setText(f"CPU {cpu_pct:.0f}%  •  RAM {mem_pct:.0f}%")
+        self._cpu_pct = cpu_pct
+        self._mem_pct = mem_pct
+        self._has_data = True
+        self._refresh_text()
 
 
 class MainWindow(FluentWindow):
@@ -124,7 +150,9 @@ class MainWindow(FluentWindow):
         self.navigationInterface.addWidget(
             routeKey="miniStatus",
             widget=self.mini_status,
+            onClick=lambda: self.switchTo(self.performance_tab),
             position=NavigationItemPosition.BOTTOM,
+            tooltip="Live CPU & RAM",
         )
 
         # 5. Settings Tab (Pinned to bottom)
