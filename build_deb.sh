@@ -133,3 +133,4 @@ echo ""
 echo "To test installation on your system, run:"
 echo "    sudo dpkg -i $OUTPUT_DEB"
 echo "    # or: sudo apt install ./$OUTPUT_DEB"
+

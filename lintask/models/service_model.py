@@ -6,13 +6,12 @@ from PyQt6.QtCore import (
     Qt,
     QSortFilterProxyModel,
 )
-from PyQt6.QtGui import QColor
 
 from .service_item import ServiceItem
 
 
 class ServiceTableModel(QAbstractTableModel):
-    """QAbstractTableModel for rendering systemd services with color-coded statuses."""
+    """QAbstractTableModel for rendering systemd services."""
 
     COLUMNS = [
         "Service Name",
@@ -55,7 +54,6 @@ class ServiceTableModel(QAbstractTableModel):
         service = self._services[index.row()]
         col = index.column()
 
-        # 1. Text display
         if role == Qt.ItemDataRole.DisplayRole:
             if col == 0:
                 return service.name
@@ -68,7 +66,6 @@ class ServiceTableModel(QAbstractTableModel):
             elif col == 4:
                 return service.description
 
-        # 2. Raw value for sorting
         elif role == Qt.ItemDataRole.UserRole:
             if col == 0:
                 return service.name.lower()
@@ -81,17 +78,6 @@ class ServiceTableModel(QAbstractTableModel):
             elif col == 4:
                 return service.description.lower()
 
-        # 3. Status Color Tinting
-        elif role == Qt.ItemDataRole.BackgroundRole:
-            if col == 1:
-                if service.is_running:
-                    return QColor(16, 185, 129, 40)  # Subtle emerald green
-                elif service.is_failed:
-                    return QColor(239, 68, 68, 50)   # Subtle red
-                else:
-                    return QColor(113, 113, 122, 20) # Subtle gray
-
-        # 4. Alignment
         elif role == Qt.ItemDataRole.TextAlignmentRole:
             if col in [1, 2, 3]:
                 return Qt.AlignmentFlag.AlignCenter
@@ -108,7 +94,7 @@ class ServiceFilterProxyModel(QSortFilterProxyModel):
         self.setSortRole(Qt.ItemDataRole.UserRole)
         self.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self._filter_query = ""
-        self._status_filter = "all"  # "all", "active", "inactive", "failed"
+        self._status_filter = "all"
 
     def set_filter_query(self, query: str):
         self._filter_query = query.strip().lower()
@@ -128,14 +114,11 @@ class ServiceFilterProxyModel(QSortFilterProxyModel):
         status = str(model.data(status_idx, Qt.ItemDataRole.DisplayRole) or "").lower()
         desc = str(model.data(desc_idx, Qt.ItemDataRole.DisplayRole) or "").lower()
 
-        # Check status filter
         if self._status_filter != "all" and status != self._status_filter:
             return False
 
-        # Check search query
         if self._filter_query:
             if self._filter_query not in name and self._filter_query not in desc:
                 return False
 
         return True
-

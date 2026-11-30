@@ -1,4 +1,5 @@
-"""High-performance Table Model with Windows 11 Heatmap styling and numeric sorting."""
+"""High-performance Table Model with numeric sorting and quick-filter support."""
+import getpass
 from typing import List, Optional
 from PyQt6.QtCore import (
     QAbstractTableModel,
@@ -6,14 +7,13 @@ from PyQt6.QtCore import (
     Qt,
     QSortFilterProxyModel,
 )
-from PyQt6.QtGui import QColor
 
 from .process_info import ProcessInfo
 from ..utils.formatters import format_bytes, format_speed
 
 
 class ProcessTableModel(QAbstractTableModel):
-    """QAbstractTableModel for rendering processes with real-time updates and heatmap tints."""
+    """QAbstractTableModel for rendering processes with real-time updates."""
 
     COLUMNS = [
         "Name",
@@ -46,6 +46,12 @@ class ProcessTableModel(QAbstractTableModel):
             return self._processes[row]
         return None
 
+    def find_row_by_pid(self, pid: int) -> int:
+        for i, proc in enumerate(self._processes):
+            if proc.pid == pid:
+                return i
+        return -1
+
     def update_processes(self, processes: List[ProcessInfo]):
         """Replace process dataset with fresh scan."""
         self.beginResetModel()
@@ -59,7 +65,6 @@ class ProcessTableModel(QAbstractTableModel):
         proc = self._processes[index.row()]
         col = index.column()
 
-        # 1. Text Display
         if role == Qt.ItemDataRole.DisplayRole:
             if col == 0:
                 return proc.name
@@ -79,7 +84,6 @@ class ProcessTableModel(QAbstractTableModel):
             elif col == 7:
                 return str(proc.num_threads)
 
-        # 2. Raw Value for Precise Sorting (UserRole)
         elif role == Qt.ItemDataRole.UserRole:
             if col == 0:
                 return proc.name.lower()
@@ -98,29 +102,10 @@ class ProcessTableModel(QAbstractTableModel):
             elif col == 7:
                 return proc.num_threads
 
-        # 3. Windows 11 Style Heatmap Background Tinting
-        elif role == Qt.ItemDataRole.BackgroundRole:
-            # CPU Heatmap Tint
-            if col == 3:
-                if proc.cpu_percent >= 50.0:
-                    return QColor(239, 68, 68, 55)  # Soft red
-                elif proc.cpu_percent >= 20.0:
-                    return QColor(245, 158, 11, 50)  # Soft amber
-                elif proc.cpu_percent >= 5.0:
-                    return QColor(0, 120, 212, 40)   # Soft blue
-            # Memory Heatmap Tint
-            elif col == 4:
-                # > 1.5 GB
-                if proc.memory_bytes >= 1.5 * 1024 * 1024 * 1024:
-                    return QColor(139, 92, 246, 50)  # Soft purple
-                elif proc.memory_bytes >= 500 * 1024 * 1024:
-                    return QColor(139, 92, 246, 25)
-
-        # 4. Text Alignment
         elif role == Qt.ItemDataRole.TextAlignmentRole:
             if col in [3, 4, 5, 7]:
                 return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-            elif col == 1:
+            elif col == 1 or col == 2:
                 return Qt.AlignmentFlag.AlignCenter
             return Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
@@ -128,26 +113,48 @@ class ProcessTableModel(QAbstractTableModel):
 
 
 class ProcessFilterProxyModel(QSortFilterProxyModel):
-    """Sort and filter proxy model supporting search queries and numeric sorting."""
+    """Sort and filter proxy model supporting search queries, quick filters, and numeric sorting."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setSortRole(Qt.ItemDataRole.UserRole)  # Sort by raw numbers!
+        self.setSortRole(Qt.ItemDataRole.UserRole)
         self.setFilterCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self._filter_query = ""
+        self._quick_filter = "all"  # "all", "high_cpu", "high_mem", "my_user"
+        self._current_user = getpass.getuser().lower()
 
     def set_filter_query(self, query: str):
         self._filter_query = query.strip().lower()
         self.invalidateFilter()
 
-    def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
-        if not self._filter_query:
-            return True
+    def set_quick_filter(self, mode: str):
+        self._quick_filter = mode
+        self.invalidateFilter()
 
+    def filterAcceptsRow(self, source_row: int, source_parent: QModelIndex) -> bool:
         model = self.sourceModel()
         name_idx = model.index(source_row, 0, source_parent)
         pid_idx = model.index(source_row, 1, source_parent)
+        cpu_idx = model.index(source_row, 3, source_parent)
+        mem_idx = model.index(source_row, 4, source_parent)
         user_idx = model.index(source_row, 6, source_parent)
+
+        # Quick filter check
+        if self._quick_filter == "high_cpu":
+            cpu_val = float(model.data(cpu_idx, Qt.ItemDataRole.UserRole) or 0.0)
+            if cpu_val < 5.0:
+                return False
+        elif self._quick_filter == "high_mem":
+            mem_val = int(model.data(mem_idx, Qt.ItemDataRole.UserRole) or 0)
+            if mem_val < 250 * 1024 * 1024:
+                return False
+        elif self._quick_filter == "my_user":
+            user_val = str(model.data(user_idx, Qt.ItemDataRole.DisplayRole) or "").lower()
+            if user_val != self._current_user:
+                return False
+
+        if not self._filter_query:
+            return True
 
         name = str(model.data(name_idx, Qt.ItemDataRole.DisplayRole) or "").lower()
         pid = str(model.data(pid_idx, Qt.ItemDataRole.DisplayRole) or "")
@@ -158,4 +165,3 @@ class ProcessFilterProxyModel(QSortFilterProxyModel):
             or self._filter_query in pid
             or self._filter_query in user
         )
-

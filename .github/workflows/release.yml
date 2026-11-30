@@ -54,3 +54,4 @@ jobs:
           files: dist/*.deb
           name: "LinTask Manager ${{ github.ref_name }}"
           generate_release_notes: true
+

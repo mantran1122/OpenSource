@@ -1,8 +1,8 @@
 """Application entrypoint helper."""
 import sys
 from PyQt6.QtWidgets import QApplication
-from PyQt6.QtGui import QFont
 from .ui.main_window import MainWindow
+from .ui.theme import make_app_font
 from .utils.desktop_integration import is_shortcut_installed, install_shortcut
 
 
@@ -24,9 +24,8 @@ def main():
     # Prevent quitting when window is minimized to system tray
     app.setQuitOnLastWindowClosed(False)
 
-    # Set default clean system font
-    font = QFont("Inter, Ubuntu, Segoe UI, sans-serif", 10)
-    app.setFont(font)
+    # Set default clean system font with proper cross-distro fallback
+    app.setFont(make_app_font())
 
     window = MainWindow()
     window.show()
