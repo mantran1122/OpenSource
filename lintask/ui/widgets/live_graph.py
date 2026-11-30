@@ -15,12 +15,13 @@ pg.setConfigOption("antialias", True)
 
 
 def _make_vertical_gradient(color_hex: str, top_alpha: int = 80, height: float = 100.0) -> QBrush:
-    """Create a smooth vertical QLinearGradient brush fading from accent to transparent."""
+    """Create a smooth vertical QLinearGradient brush fading from accent at top to transparent at bottom."""
     c_top = QColor(color_hex)
     c_top.setAlpha(top_alpha)
     c_bot = QColor(color_hex)
     c_bot.setAlpha(0)
-    grad = QLinearGradient(0, height, 0, 0)
+    # In pyqtgraph data coordinates, y=0 is bottom and y=height is top
+    grad = QLinearGradient(0, 0, 0, height)
     grad.setColorAt(0.0, c_bot)
     grad.setColorAt(1.0, c_top)
     return QBrush(grad)
@@ -244,8 +245,9 @@ class LiveGraphWidget(CardWidget):
 
     def _on_mouse_moved(self, evt):
         pos = evt[0]
-        if self.plot_widget.sceneBoundingRect().contains(pos):
-            mouse_point = self.plot_widget.getPlotItem().vb.mapSceneToView(pos)
+        vb = self.plot_widget.getPlotItem().vb
+        if vb.sceneBoundingRect().contains(pos):
+            mouse_point = vb.mapSceneToView(pos)
             x_val = int(round(mouse_point.x()))
             idx = x_val + (self.max_points - 1)
             if 0 <= idx < len(self.data_buffer):
@@ -360,8 +362,9 @@ class MultiLineGraphWidget(CardWidget):
 
     def _on_mouse_moved(self, evt):
         pos = evt[0]
-        if self.plot_widget.sceneBoundingRect().contains(pos):
-            mouse_point = self.plot_widget.getPlotItem().vb.mapSceneToView(pos)
+        vb = self.plot_widget.getPlotItem().vb
+        if vb.sceneBoundingRect().contains(pos):
+            mouse_point = vb.mapSceneToView(pos)
             x_val = int(round(mouse_point.x()))
             idx = x_val + (self.max_points - 1)
             if 0 <= idx < self.max_points:

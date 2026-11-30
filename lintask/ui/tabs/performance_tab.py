@@ -1,7 +1,7 @@
 """Performance Tab displaying real-time graphs, per-core CPU, memory composition, disk partitions, and network stats."""
 from typing import List, Tuple
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtGui import QColor, QPainter, QPainterPath
 from PyQt6.QtWidgets import (
     QWidget,
     QHBoxLayout,
@@ -104,14 +104,18 @@ class _MemoryCompositionBar(QWidget):
         if not self._segments:
             return
 
-        # Clip to rounded rect by drawing segments sequentially
+        # Clip to rounded track so segments join seamlessly
+        track_path = QPainterPath()
+        track_path.addRoundedRect(0, 0, w, h, r, r)
+        painter.setClipPath(track_path)
+
         x = 0.0
         for ratio, color_hex in self._segments:
             seg_w = ratio * w
             if seg_w < 1.0:
                 continue
             painter.setBrush(QColor(color_hex))
-            painter.drawRoundedRect(int(round(x)), 0, max(2, int(round(seg_w))), h, 3, 3)
+            painter.drawRect(int(round(x)), 0, max(2, int(round(seg_w))), h)
             x += seg_w
 
 

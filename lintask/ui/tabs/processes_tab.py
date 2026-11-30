@@ -45,41 +45,19 @@ class ProcessItemDelegate(QStyledItemDelegate):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         p = theme_manager.palette()
-
-        # Draw selection/hover background normally first
-        super().paint(painter, option, index)
-
         rect = option.rect
-        if col == 2:
-            # Status Pill
-            status = str(index.data(Qt.ItemDataRole.DisplayRole) or "").lower()
-            if status == "running":
-                dot_color = QColor("#10b981")
-            elif status == "stopped":
-                dot_color = QColor("#f59e0b")
-            elif status == "zombie":
-                dot_color = QColor("#ef4444")
-            else:
-                dot_color = QColor(p.text_muted)
 
-            dot_r = 3.5
-            cx = rect.left() + 12
-            cy = rect.center().y()
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(dot_color)
-            painter.drawEllipse(QRectF(cx - dot_r, cy - dot_r, dot_r * 2, dot_r * 2))
-
-        elif col == 3:
-            # CPU % inline heatmap bar
+        # Draw background heatmap bars BEFORE super().paint() so text renders crisply on top
+        if col == 3:
             cpu_val = float(index.data(Qt.ItemDataRole.UserRole) or 0.0)
             if cpu_val >= 1.0:
                 ratio = min(1.0, cpu_val / 100.0)
                 if cpu_val >= 50.0:
-                    bar_color = QColor(239, 68, 68, 65)
+                    bar_color = QColor(239, 68, 68, 70)
                 elif cpu_val >= 20.0:
-                    bar_color = QColor(245, 158, 11, 60)
+                    bar_color = QColor(245, 158, 11, 65)
                 else:
-                    bar_color = QColor(59, 130, 246, 50)
+                    bar_color = QColor(59, 130, 246, 55)
                 bar_rect = QRectF(
                     rect.left() + 4,
                     rect.top() + 5,
@@ -91,11 +69,10 @@ class ProcessItemDelegate(QStyledItemDelegate):
                 painter.drawRoundedRect(bar_rect, 4, 4)
 
         elif col == 4:
-            # Memory inline heatmap bar (scale relative to 2 GB)
             mem_bytes = int(index.data(Qt.ItemDataRole.UserRole) or 0)
             if mem_bytes >= 100 * 1024 * 1024:
                 ratio = min(1.0, mem_bytes / (2.0 * 1024 * 1024 * 1024))
-                bar_color = QColor(139, 92, 246, 55)
+                bar_color = QColor(139, 92, 246, 60)
                 bar_rect = QRectF(
                     rect.left() + 4,
                     rect.top() + 5,
@@ -106,7 +83,23 @@ class ProcessItemDelegate(QStyledItemDelegate):
                 painter.setBrush(bar_color)
                 painter.drawRoundedRect(bar_rect, 4, 4)
 
+        elif col == 2:
+            status = str(index.data(Qt.ItemDataRole.DisplayRole) or "").lower()
+            if status == "running":
+                bg_c = QColor(16, 185, 129, 32)
+            elif status == "stopped":
+                bg_c = QColor(245, 158, 11, 35)
+            elif status == "zombie":
+                bg_c = QColor(239, 68, 68, 40)
+            else:
+                bg_c = QColor(113, 113, 122, 22)
+            pill_rect = QRectF(rect.adjusted(4, 5, -4, -5))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(bg_c)
+            painter.drawRoundedRect(pill_rect, 5, 5)
+
         painter.restore()
+        super().paint(painter, option, index)
 
 
 class ProcessesTab(QWidget):
@@ -249,7 +242,10 @@ class ProcessesTab(QWidget):
                 src_idx = self.source_model.index(src_row, 0)
                 proxy_idx = self.proxy_model.mapFromSource(src_idx)
                 if proxy_idx.isValid():
+                    sel_model = self.table.selectionModel()
+                    sel_model.blockSignals(True)
                     self.table.selectRow(proxy_idx.row())
+                    sel_model.blockSignals(False)
 
         v_bar.setValue(scroll_val)
 

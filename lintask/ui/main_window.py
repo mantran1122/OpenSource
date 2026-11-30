@@ -37,6 +37,7 @@ class _MiniStatusWidget(NavigationWidget):
 
         self.label = CaptionLabel("--%")
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         layout.addWidget(self.label)
         self.setFixedSize(40, 36)
         self.apply_theme()

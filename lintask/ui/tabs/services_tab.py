@@ -82,29 +82,22 @@ class ServiceItemDelegate(QStyledItemDelegate):
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        super().paint(painter, option, index)
 
         status = str(index.data(Qt.ItemDataRole.DisplayRole) or "").lower()
         if status == "active":
             bg = QColor(16, 185, 129, 36)
-            dot = QColor("#10b981")
         elif status == "failed":
             bg = QColor(239, 68, 68, 45)
-            dot = QColor("#ef4444")
         else:
             bg = QColor(113, 113, 122, 30)
-            dot = QColor("#71717a")
 
         pill_rect = QRectF(option.rect.adjusted(6, 5, -6, -5))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(bg)
         painter.drawRoundedRect(pill_rect, 6, 6)
-
-        cx = pill_rect.left() + 10
-        cy = pill_rect.center().y()
-        painter.setBrush(dot)
-        painter.drawEllipse(QRectF(cx - 3, cy - 3, 6, 6))
         painter.restore()
+
+        super().paint(painter, option, index)
 
 
 class ServicesTab(QWidget):
